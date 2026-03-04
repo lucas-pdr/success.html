@@ -28,6 +28,7 @@
       padding:12px;
       border-radius:8px;
       letter-spacing:2px;
+      word-break: break-word;
     }
 
     button{
@@ -39,79 +40,95 @@
       border-radius:8px;
       cursor:pointer;
     }
+    button:disabled{
+      opacity:.55;
+      cursor:not-allowed;
+    }
   </style>
 </head>
 
 <body>
+  <div class="box">
+    <h2>🎉 Payment successful</h2>
 
-<div class="box">
+    <p>Your QuickReply Vault PRO license key:</p>
 
-<h2>🎉 Payment successful</h2>
+    <div id="license" class="key">Loading...</div>
 
-<p>Your QuickReply Vault PRO license key:</p>
+    <button id="copyBtn" disabled>Copy license key</button>
 
-<div id="license" class="key">
-Loading...
-</div>
+    <p style="margin-top:20px;font-size:14px;color:#aaa">
+      Open the extension → Click <b>Pro</b> → Paste the key → Activate
+    </p>
+  </div>
 
-<button id="copyBtn" disabled>Copy license key</button>
+  <script>
+    const SUPABASE_PROJECT_URL = "https://tmjnzlldatyvdasvqgic.supabase.co";
+    const FN_URL = `${SUPABASE_PROJECT_URL}/functions/v1/get-license-by-session`;
 
-<p style="margin-top:20px;font-size:14px;color:#aaa">
-Open the extension → Click <b>Pro</b> → Paste the key → Activate
-</p>
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("session_id");
 
-</div>
+    // ✅ CORRIGIDO: seu id é "license"
+    const licenseEl = document.getElementById("license");
+    const copyBtn = document.getElementById("copyBtn");
 
-<script>
-  const SUPABASE_PROJECT_URL = "https://tmjnzlldatyvdasvqgic.supabase.co";
-  const FN_URL = `${SUPABASE_PROJECT_URL}/functions/v1/get-license-by-session`;
-
-  const params = new URLSearchParams(window.location.search);
-  const sessionId = params.get("session_id");
-
-  const licenseEl = document.getElementById("licenseKey");
-  const copyBtn = document.getElementById("copyBtn");
-
-  async function run() {
-    if (!sessionId) {
-      licenseEl.textContent = "Missing session_id";
-      return;
-    }
-
-    try {
+    async function fetchLicenseOnce() {
       const res = await fetch(`${FN_URL}?session_id=${encodeURIComponent(sessionId)}`);
-      const data = await res.json();
-
-      if (!res.ok || !data?.ok) {
-        licenseEl.textContent = data?.error || "Failed to fetch license";
-        return;
-      }
-
-      if (!data.found) {
-        licenseEl.textContent = "License not found yet. Refresh in a few seconds.";
-        return;
-      }
-
-      if (!data.active || !data.license_key) {
-        licenseEl.textContent = "License is not active.";
-        return;
-      }
-
-      licenseEl.textContent = data.license_key;
-
-      copyBtn.disabled = false;
-      copyBtn.addEventListener("click", async () => {
-        await navigator.clipboard.writeText(data.license_key);
-        copyBtn.textContent = "Copied!";
-        setTimeout(() => (copyBtn.textContent = "Copy license key"), 1200);
-      });
-    } catch (e) {
-      licenseEl.textContent = "Network/CORS error. Check function CORS.";
+      const data = await res.json().catch(() => ({}));
+      return { res, data };
     }
-  }
 
-  run();
-</script>
+    async function run() {
+      if (!sessionId) {
+        licenseEl.textContent = "Missing session_id";
+        return;
+      }
 
+      // ✅ retry: tenta por até ~15s (o webhook pode demorar)
+      const maxAttempts = 10;
+      for (let i = 1; i <= maxAttempts; i++) {
+        try {
+          const { res, data } = await fetchLicenseOnce();
+
+          if (!res.ok || !data?.ok) {
+            // se for erro de rede/servidor, mostra e para
+            licenseEl.textContent = data?.error || `Failed to fetch license (HTTP ${res.status})`;
+            return;
+          }
+
+          if (!data.found) {
+            licenseEl.textContent = `Generating your license... (${i}/${maxAttempts})`;
+            await new Promise(r => setTimeout(r, 1500));
+            continue;
+          }
+
+          if (!data.active || !data.license_key) {
+            licenseEl.textContent = "License is not active.";
+            return;
+          }
+
+          // ✅ sucesso
+          licenseEl.textContent = data.license_key;
+          copyBtn.disabled = false;
+
+          copyBtn.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(data.license_key);
+            copyBtn.textContent = "Copied!";
+            setTimeout(() => (copyBtn.textContent = "Copy license key"), 1200);
+          });
+
+          return;
+        } catch (e) {
+          licenseEl.textContent = "Network/CORS error. Check function CORS.";
+          return;
+        }
+      }
+
+      licenseEl.textContent = "License not found yet. Please refresh in a few seconds.";
+    }
+
+    run();
+  </script>
 </body>
 </html>
