@@ -54,7 +54,7 @@
 Loading...
 </div>
 
-<button onclick="copyKey()">Copy license key</button>
+<button id="copyBtn" disabled>Copy license key</button>
 
 <p style="margin-top:20px;font-size:14px;color:#aaa">
 Open the extension → Click <b>Pro</b> → Paste the key → Activate
@@ -63,41 +63,54 @@ Open the extension → Click <b>Pro</b> → Paste the key → Activate
 </div>
 
 <script>
+  const SUPABASE_PROJECT_URL = "https://tmjnzlldatyvdasvqgic.supabase.co";
+  const FN_URL = `${SUPABASE_PROJECT_URL}/functions/v1/get-license-by-session`;
 
-const params = new URLSearchParams(window.location.search)
-const session_id = params.get("session_id")
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get("session_id");
 
-async function loadLicense(){
+  const licenseEl = document.getElementById("licenseKey");
+  const copyBtn = document.getElementById("copyBtn");
 
-const res = await fetch(
-"https://SEU_SUPABASE_PROJECT.supabase.co/functions/v1/get-license",
-{
-method:"POST",
-headers:{
-"Content-Type":"application/json"
-},
-body:JSON.stringify({session_id})
-}
-)
+  async function run() {
+    if (!sessionId) {
+      licenseEl.textContent = "Missing session_id";
+      return;
+    }
 
-const data = await res.json()
+    try {
+      const res = await fetch(`${FN_URL}?session_id=${encodeURIComponent(sessionId)}`);
+      const data = await res.json();
 
-document.getElementById("license").textContent = data.license_key
+      if (!res.ok || !data?.ok) {
+        licenseEl.textContent = data?.error || "Failed to fetch license";
+        return;
+      }
 
-}
+      if (!data.found) {
+        licenseEl.textContent = "License not found yet. Refresh in a few seconds.";
+        return;
+      }
 
-function copyKey(){
+      if (!data.active || !data.license_key) {
+        licenseEl.textContent = "License is not active.";
+        return;
+      }
 
-const key = document.getElementById("license").textContent
+      licenseEl.textContent = data.license_key;
 
-navigator.clipboard.writeText(key)
+      copyBtn.disabled = false;
+      copyBtn.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(data.license_key);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => (copyBtn.textContent = "Copy license key"), 1200);
+      });
+    } catch (e) {
+      licenseEl.textContent = "Network/CORS error. Check function CORS.";
+    }
+  }
 
-alert("License key copied!")
-
-}
-
-loadLicense()
-
+  run();
 </script>
 
 </body>
