@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Payment Successful</title>
+  <style>
+    body{
+      font-family: Arial;
+      background:#0b0d12;
+      color:white;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      height:100vh;
+    }
+
+    .box{
+      background:#111520;
+      padding:40px;
+      border-radius:12px;
+      text-align:center;
+      width:420px;
+    }
+
+    .key{
+      margin-top:20px;
+      font-size:20px;
+      background:#1b2133;
+      padding:12px;
+      border-radius:8px;
+      letter-spacing:2px;
+    }
+
+    button{
+      margin-top:20px;
+      padding:10px 20px;
+      border:none;
+      background:#3b82f6;
+      color:white;
+      border-radius:8px;
+      cursor:pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>🎉 Payment successful</h2>
+
+<p>Your QuickReply Vault PRO license key:</p>
+
+<div id="license" class="key">
+Loading...
+</div>
+
+<button onclick="copyKey()">Copy license key</button>
+
+<p style="margin-top:20px;font-size:14px;color:#aaa">
+Open the extension → Click <b>Pro</b> → Paste the key → Activate
+</p>
+
+</div>
+
+<script>
+
+const params = new URLSearchParams(window.location.search)
+const session_id = params.get("session_id")
+
+async function loadLicense(){
+
+const res = await fetch(
+"https://SEU_SUPABASE_PROJECT.supabase.co/functions/v1/get-license",
+{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({session_id})
+}
+)
+
+const data = await res.json()
+
+document.getElementById("license").textContent = data.license_key
+
+}
+
+function copyKey(){
+
+const key = document.getElementById("license").textContent
+
+navigator.clipboard.writeText(key)
+
+alert("License key copied!")
+
+}
+
+loadLicense()
+
+</script>
+
+</body>
+</html>
